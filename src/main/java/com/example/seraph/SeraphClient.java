@@ -1,8 +1,11 @@
 package com.example.seraph;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 
 import java.util.UUID;
 
@@ -18,6 +21,31 @@ public class SeraphClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(SeraphMod.CREDITS, (client, handler, buf, responseSender) ->
             client.execute(() -> client.setScreen(new CreditsScreen())));
 
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> SeraphState.clear());
+        ClientPlayNetworking.registerGlobalReceiver(SeraphMod.SKY, (client, handler, buf, responseSender) -> {
+            boolean on = buf.readBoolean();
+            int seed = buf.readInt();
+            boolean instant = buf.readBoolean();
+            client.execute(() -> SkyState.set(on, seed, instant));
+        });
+
+        ClientPlayNetworking.registerGlobalReceiver(SeraphMod.WHITEOUT, (client, handler, buf, responseSender) -> {
+            boolean on = buf.readBoolean();
+            client.execute(() -> WhiteoutState.set(on));
+        });
+
+        EntityRendererRegistry.register(ModEntities.CROSS, CrossRenderer::new);
+        SkyCrackRenderer.register();
+        HudRenderCallback.EVENT.register(WhiteoutState::render);
+
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SkyState.tick();
+            WhiteoutState.tick();
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            SeraphState.clear();
+            SkyState.reset();
+            WhiteoutState.reset();
+        });
     }
 }
