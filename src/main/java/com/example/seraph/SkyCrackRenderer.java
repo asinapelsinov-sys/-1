@@ -1,23 +1,29 @@
 package com.example.seraph;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
-import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderEvents;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.render.BufferBuilder;
+import net.minecraft.client.render.Camera;
+import net.minecraft.client.render.CameraSubmersionType;
 import net.minecraft.client.render.GameRenderer;
 import net.minecraft.client.render.Tessellator;
 import net.minecraft.client.render.VertexFormat;
 import net.minecraft.client.render.VertexFormats;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.math.RotationAxis;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.World;
 import org.joml.Matrix4f;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
-/** Рисует светящиеся трещины на небесной сфере (растут от центра, ветвятся). */
+/**
+ * Рисует светящиеся трещины на небесной сфере (растут от центра, ветвятся).
+ * Вызывается из миксина в конце WorldRenderer.renderSky - то есть ДО отрисовки блоков,
+ * поэтому земля, горы, деревья и постройки закрывают трещины как обычное небо.
+ */
 public final class SkyCrackRenderer {
     private static final class CrackPath {
         Vec3d[] dirs;
@@ -30,10 +36,6 @@ public final class SkyCrackRenderer {
     private static long builtSeed = Long.MIN_VALUE;
 
     private SkyCrackRenderer() {}
-
-    public static void register() {
-        WorldRenderEvents.AFTER_ENTITIES.register(SkyCrackRenderer::render);
-    }
 
     private static void build(long seed) {
         PATHS.clear();
@@ -73,22 +75,30 @@ public final class SkyCrackRenderer {
         PATHS.add(path);
     }
 
-    private static void render(WorldRenderContext ctx) {
+    public static void render() {
         float progress = SkyState.crack;
         if (progress <= 0.001f) return;
         MinecraftClient mc = MinecraftClient.getInstance();
-        if (mc.world == null) return;
+        if (mc.world == null || mc.world.getRegistryKey() != World.OVERWORLD) return;
+        Camera camera = mc.gameRenderer.getCamera();
+        if (camera.getSubmersionType() != CameraSubmersionType.NONE) return;
+
         if (builtSeed != SkyState.seed) {
             build(SkyState.seed);
             builtSeed = SkyState.seed;
         }
 
-        float time = SkyState.ticks + ctx.tickDelta();
+        float time = SkyState.ticks + mc.getTickDelta();
         float pulse = 0.85f + 0.15f * MathHelper.sin(time * 0.2f);
         float fade = Math.min(1f, progress * 4f);
         float radius = mc.gameRenderer.getViewDistance() * 3.2f;
-        Matrix4f mat = ctx.matrixStack().peek().getPositionMatrix();
 
+        // только поворот камеры (без сдвига): трещины лежат на сфере вокруг игрока
+        Matrix4f mat = new Matrix4f()
+            .rotate(RotationAxis.POSITIVE_X.rotationDegrees(camera.getPitch()))
+            .rotate(RotationAxis.POSITIVE_Y.rotationDegrees(camera.getYaw() + 180f));
+
+        RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
@@ -101,11 +111,11 @@ public final class SkyCrackRenderer {
         RenderSystem.depthMask(true);
         RenderSystem.enableCull();
         RenderSystem.disableBlend();
+        RenderSystem.enableDepthTest();
     }
 
     private static void draw(Matrix4f mat, float progress, float radius, float widthMul,
                              float r, float g, float b, float a) {
-        // сначала проверяем, есть ли что рисовать
         boolean any = false;
         for (CrackPath p : PATHS) {
             if ((int) (clamp01((progress - p.delay) / p.span) * (p.dirs.length - 1)) > 0) { any = true; break; }

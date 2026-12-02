@@ -23,3 +23,7 @@
 Загрузите папку в репозиторий - Actions соберёт jar (Artifacts -> seraph-model).
 Релиз: git tag v1.0.0 && git push origin v1.0.0
 Локально: gradle wrapper && ./gradlew build
+
+## Титры
+Музыка: assets/seraphmodel/sounds/credits_music.ogg (оригинальный синтез, ~30 с).
+Можно заменить своим .ogg (Vorbis) с тем же именем файла.

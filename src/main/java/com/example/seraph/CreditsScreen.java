@@ -3,15 +3,20 @@ package com.example.seraph;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.sound.PositionedSoundInstance;
+import net.minecraft.sound.SoundCategory;
+import net.minecraft.sound.SoundEvent;
+import net.minecraft.sound.SoundEvents;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Identifier;
 
 import java.util.List;
 
 /**
- * Титры: строки плавно появляются и гаснут по очереди на чёрном фоне,
- * затем пауза с чёрным экраном и резкая надпись СТОП.
+ * Титры: строки плавно появляются и гаснут по очереди на чёрном фоне (с музыкой и звуками),
+ * затем пауза с чёрным экраном и биением сердца, и резко - тишина и надпись СТОП.
  * Esc - пропустить.
  */
 public class CreditsScreen extends Screen {
@@ -23,6 +28,11 @@ public class CreditsScreen extends Screen {
         "Увидимся там..."
     };
     private static final String STOP_TEXT = "СТОП";
+
+    // музыка (assets/seraphmodel/sounds/credits_music.ogg) - оригинальная, ~30 секунд
+    private static final SoundEvent MUSIC = SoundEvent.of(new Identifier("seraphmodel", "credits_music"));
+    // звук появления каждой строки: высота тона
+    private static final float[] CHIME_PITCH = {1.0f, 1.12f, 1.26f, 1.5f, 1.0f};
 
     // тайминги в тиках (20 тиков = 1 секунда)
     private static final int INTRO = 30;      // затемнение экрана
@@ -38,6 +48,7 @@ public class CreditsScreen extends Screen {
 
     private int ticks = 0;
     private boolean silenced = false;
+    private PositionedSoundInstance music;
 
     public CreditsScreen() {
         super(Text.literal("Credits"));
@@ -48,16 +59,61 @@ public class CreditsScreen extends Screen {
         return false; // мир (и сервер) не ставится на паузу
     }
 
+    private void play(SoundEvent event, float pitch, float volume) {
+        if (client != null) {
+            client.getSoundManager().play(PositionedSoundInstance.master(event, pitch, volume));
+        }
+    }
+
+    private void startAudio() {
+        if (client == null) return;
+        client.getSoundManager().stopSounds(null, SoundCategory.MUSIC); // выключаем обычную музыку игры
+        music = PositionedSoundInstance.master(MUSIC, 1.0f, 1.0f);
+        client.getSoundManager().play(music);
+        play(SoundEvents.AMBIENT_UNDERWATER_ENTER, 1.0f, 0.6f);
+    }
+
     @Override
     public void tick() {
         ticks++;
+
+        if (ticks == 1) startAudio();
+
+        // звон при появлении каждой строки
+        int lt = ticks - INTRO;
+        if (lt >= 0 && lt < LINES.length * LINE_TIME && lt % LINE_TIME == 0) {
+            int idx = lt / LINE_TIME;
+            play(SoundEvents.BLOCK_AMETHYST_BLOCK_CHIME, CHIME_PITCH[idx], 1.0f);
+            if (idx == 3) { // "НОВЫЙ сезон"
+                play(SoundEvents.BLOCK_BEACON_POWER_SELECT, 1.2f, 0.7f);
+            }
+        }
+
+        // чёрный экран: тревожное биение сердца
+        int bt = ticks - (STOP_START - BLACK);
+        if (bt >= 10 && ticks < STOP_START && (bt - 10) % 22 == 0) {
+            play(SoundEvents.ENTITY_WARDEN_HEARTBEAT, 1.0f, 1.0f);
+        }
+
+        // СТОП: мгновенная тишина и резкий удар
         if (!silenced && ticks >= STOP_START && client != null) {
             silenced = true;
-            client.getSoundManager().stopAll(); // резкая тишина в момент СТОП
+            client.getSoundManager().stopAll();
+            play(SoundEvents.BLOCK_ANVIL_LAND, 0.6f, 1.5f);
         }
+
         if (ticks >= TOTAL) {
             close();
         }
+    }
+
+    @Override
+    public void removed() {
+        // если титры пропустили через Esc - музыка не должна играть дальше
+        if (client != null && music != null) {
+            client.getSoundManager().stop(music);
+        }
+        super.removed();
     }
 
     @Override

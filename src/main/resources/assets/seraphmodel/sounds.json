@@ -1,0 +1,7 @@
+{
+  "credits_music": {
+    "sounds": [
+      { "name": "seraphmodel:credits_music", "stream": true }
+    ]
+  }
+}

@@ -34,7 +34,6 @@ public class SeraphClient implements ClientModInitializer {
         });
 
         EntityRendererRegistry.register(ModEntities.CROSS, CrossRenderer::new);
-        SkyCrackRenderer.register();
         HudRenderCallback.EVENT.register(WhiteoutState::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
