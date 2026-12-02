@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "seraphmodel",
+  "version": "${version}",
+  "name": "Seraph Model",
+  "description": "Команда /seraph превращает вас в шестикрылое существо с глазами (анимированная модель), видимое всем игрокам.",
+  "authors": ["you"],
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.example.seraph.SeraphMod"],
+    "client": ["com.example.seraph.SeraphClient"]
+  },
+  "mixins": ["seraphmodel.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.14.0",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
