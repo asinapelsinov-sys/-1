@@ -25,5 +25,5 @@
 Локально: gradle wrapper && ./gradlew build
 
 ## Титры
-Музыка: assets/seraphmodel/sounds/credits_music.ogg (оригинальный синтез, ~30 с).
+Музыка: assets/seraphmodel/sounds/credits_music.ogg (оригинальный синтез, ~128 с).
 Можно заменить своим .ogg (Vorbis) с тем же именем файла.
