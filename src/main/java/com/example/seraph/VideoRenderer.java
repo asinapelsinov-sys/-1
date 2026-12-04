@@ -57,27 +57,44 @@ public final class VideoRenderer {
     }
 
     // ---------------- главный вызов ----------------
+    /** true - видео растянуто на весь экран; false - маленькое окно в правом верхнем углу. */
+    private static final boolean FULLSCREEN = true;
+
     public static void render(DrawContext ctx, float tickDelta) {
         float shown = MathHelper.lerp(tickDelta, VideoState.prevShown, VideoState.shown);
         if (shown <= 0.01f) return;
 
         float t = VideoState.ticks + tickDelta;
         int gw = ctx.getScaledWindowWidth();
-        int s = Math.max(1, Math.round(gw * 0.27f / W));
-        int ww = W * s, wh = H * s;
-        float slide = 1f - easeOut(shown);
-        int x0 = gw - ww - 10 + (int) (slide * (ww + 20));
-        int y0 = 10;
+        int gh = ctx.getScaledWindowHeight();
 
-        // рамка
-        ctx.fill(x0 - 3, y0 - 3, x0 + ww + 3, y0 + wh + 3, 0xFF0B0B0B);
-        ctx.fill(x0 - 2, y0 - 2, x0 + ww + 2, y0 + wh + 2, 0xFFB8B8B8);
-        ctx.fill(x0 - 1, y0 - 1, x0 + ww + 1, y0 + wh + 1, 0xFF000000);
+        int x0, y0, ww, wh;
+        float sx, sy;
+        if (FULLSCREEN) {
+            x0 = 0;
+            y0 = 0;
+            ww = gw;
+            wh = gh;
+            sx = gw / (float) W;   // растягиваем 128x72 на весь экран
+            sy = gh / (float) H;
+        } else {
+            int s = Math.max(1, Math.round(gw * 0.27f / W));
+            ww = W * s;
+            wh = H * s;
+            x0 = gw - ww - 10 + (int) ((1f - easeOut(shown)) * (ww + 20));
+            y0 = 10;
+            sx = s;
+            sy = s;
+            // рамка окна
+            ctx.fill(x0 - 3, y0 - 3, x0 + ww + 3, y0 + wh + 3, 0xFF0B0B0B);
+            ctx.fill(x0 - 2, y0 - 2, x0 + ww + 2, y0 + wh + 2, 0xFFB8B8B8);
+            ctx.fill(x0 - 1, y0 - 1, x0 + ww + 1, y0 + wh + 1, 0xFF000000);
+        }
 
         ctx.enableScissor(x0, y0, x0 + ww, y0 + wh);
         ctx.getMatrices().push();
         ctx.getMatrices().translate(x0, y0, 0f);
-        ctx.getMatrices().scale(s, s, 1f);
+        ctx.getMatrices().scale(sx, sy, 1f);
 
         int total = SCENE * 3;
         float lt = t % total;
@@ -98,6 +115,12 @@ public final class VideoRenderer {
 
         ctx.getMatrices().pop();
         ctx.disableScissor();
+
+        // на весь экран: плавное появление и исчезновение через чёрное
+        if (FULLSCREEN && shown < 1f) {
+            int a = (int) ((1f - easeOut(shown)) * 255f);
+            if (a > 0) ctx.fill(0, 0, gw, gh, ca(a, 0, 0, 0));
+        }
     }
 
     // ---------------- сцена 1: цветок и пчела ----------------
