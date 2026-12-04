@@ -33,18 +33,26 @@ public class SeraphClient implements ClientModInitializer {
             client.execute(() -> WhiteoutState.set(on));
         });
 
+        ClientPlayNetworking.registerGlobalReceiver(SeraphMod.VIDEO, (client, handler, buf, responseSender) -> {
+            boolean on = buf.readBoolean();
+            client.execute(() -> VideoState.set(on));
+        });
+
         EntityRendererRegistry.register(ModEntities.CROSS, CrossRenderer::new);
+        HudRenderCallback.EVENT.register(VideoRenderer::render);
         HudRenderCallback.EVENT.register(WhiteoutState::render);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             SkyState.tick();
             WhiteoutState.tick();
+            VideoState.tick();
         });
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             SeraphState.clear();
             SkyState.reset();
             WhiteoutState.reset();
+            VideoState.reset();
         });
     }
 }

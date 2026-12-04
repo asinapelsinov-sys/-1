@@ -29,9 +29,11 @@ public class SeraphMod implements ModInitializer {
     public static final Identifier CREDITS = new Identifier("seraphmodel", "credits");
     public static final Identifier SKY = new Identifier("seraphmodel", "sky");
     public static final Identifier WHITEOUT = new Identifier("seraphmodel", "whiteout");
+    public static final Identifier VIDEO = new Identifier("seraphmodel", "video");
 
     private static final Set<UUID> ACTIVE = ConcurrentHashMap.newKeySet();   // кто в модели серафима
     private static final Set<UUID> WHITE = ConcurrentHashMap.newKeySet();    // у кого включено белое затемнение
+    private static final Set<UUID> VIDEO_ON = ConcurrentHashMap.newKeySet();   // у кого включено мини-видео
     private static boolean skyCracked = false;
     private static int skySeed = 0;
 
@@ -73,6 +75,17 @@ public class SeraphMod implements ModInitializer {
                     .then(CommandManager.literal("off").executes(ctx -> whiteoutAll(ctx.getSource(), false))))
             );
 
+            // --- мини-видео: /minivideo [on|off], /minivideo all on|off ---
+            dispatcher.register(CommandManager.literal("minivideo")
+                .executes(ctx -> videoSelf(ctx.getSource(), null))
+                .then(CommandManager.literal("on").executes(ctx -> videoSelf(ctx.getSource(), true)))
+                .then(CommandManager.literal("off").executes(ctx -> videoSelf(ctx.getSource(), false)))
+                .then(CommandManager.literal("all")
+                    .requires(src -> src.hasPermissionLevel(2))
+                    .then(CommandManager.literal("on").executes(ctx -> videoAll(ctx.getSource(), true)))
+                    .then(CommandManager.literal("off").executes(ctx -> videoAll(ctx.getSource(), false))))
+            );
+
             // --- крест: /cross, /cross remove ---
             dispatcher.register(CommandManager.literal("cross")
                 .requires(src -> src.hasPermissionLevel(2))
@@ -89,6 +102,7 @@ public class SeraphMod implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             UUID id = handler.player.getUuid();
             WHITE.remove(id);
+            VIDEO_ON.remove(id);
             if (ACTIVE.remove(id)) broadcast(server, id, false);
         });
     }
@@ -189,6 +203,35 @@ public class SeraphMod implements ModInitializer {
         PacketByteBuf buf = PacketByteBufs.create();
         buf.writeBoolean(on);
         ServerPlayNetworking.send(p, WHITEOUT, buf);
+        return true;
+    }
+
+    // ---------------- мини-видео ----------------
+    private static int videoSelf(ServerCommandSource source, Boolean value) throws CommandSyntaxException {
+        ServerPlayerEntity player = source.getPlayerOrThrow();
+        boolean now = value != null ? value : !VIDEO_ON.contains(player.getUuid());
+        setVideo(player, now);
+        source.sendFeedback(() -> Text.literal(now ? "Мини-видео включено." : "Мини-видео выключено."), false);
+        return 1;
+    }
+
+    private static int videoAll(ServerCommandSource source, boolean on) {
+        int n = 0;
+        for (ServerPlayerEntity p : source.getServer().getPlayerManager().getPlayerList()) {
+            if (setVideo(p, on)) n++;
+        }
+        final int count = n;
+        source.sendFeedback(() -> Text.literal((on ? "Мини-видео включено" : "Мини-видео выключено")
+            + " (игроков: " + count + ")."), true);
+        return count;
+    }
+
+    private static boolean setVideo(ServerPlayerEntity p, boolean on) {
+        if (on) VIDEO_ON.add(p.getUuid()); else VIDEO_ON.remove(p.getUuid());
+        if (!ServerPlayNetworking.canSend(p, VIDEO)) return false;
+        PacketByteBuf buf = PacketByteBufs.create();
+        buf.writeBoolean(on);
+        ServerPlayNetworking.send(p, VIDEO, buf);
         return true;
     }
 

@@ -3,5 +3,10 @@
     "sounds": [
       { "name": "seraphmodel:credits_music", "stream": true }
     ]
+  },
+  "video_music": {
+    "sounds": [
+      { "name": "seraphmodel:video_music", "stream": true }
+    ]
   }
 }
